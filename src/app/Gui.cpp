@@ -84,6 +84,8 @@ bool Gui::open(hal::RenderSurface& surface, std::string& error)
     for (std::size_t i = 0; i < sizes.size(); ++i)
         sizes[i] = gui::theme::textStyle(static_cast<gui::TextStyleId>(i)).size;
     deck::render::setTextSizes(sizes);
+    deck::render::setCanvasSize({static_cast<float>(gui::tokens::canvasWidth),
+                                 static_cast<float>(gui::tokens::canvasHeight)}); // the canvas the screens lay out on
     if (! atlas_.loaded() &&
         ! atlas_.loadBytes(gui::GlyphAtlas::embedded(kAtlasScale), kAtlasScale, "embedded atlas", error))
         return false;
