@@ -15,6 +15,9 @@ docker image inspect "$image" >/dev/null 2>&1 || docker build -t "$image" "$deck
 mkdir -p out
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -v "$deck":/deck -w /work "$image" sh -c "
   set -e
+  # A build folder configured with a toolchain file that is gone (the one before deck) cannot reconfigure: start over.
+  tc=\$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' build/unit-armel/CMakeCache.txt 2>/dev/null || true)
+  if [ -n \"\$tc\" ] && [ ! -f \"\$tc\" ]; then rm -rf build/unit-armel; fi
   [ -f build/unit-armel/CMakeCache.txt ] || cmake --preset unit-armel
   cmake --build --preset unit-armel -j\$(nproc)                               # → out/$name (stripped)
   sh /deck/toolchains/sp16/check-glibc.sh out/$name                           # nothing newer than glibc 2.13
