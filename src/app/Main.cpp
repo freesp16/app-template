@@ -10,7 +10,7 @@
 #include "app/Demo.h"
 #include "app/Gui.h"
 #include "app/Settings.h"
-#include "app/StandbyHandoff.h"
+#include "deck/bootmenu/StandbyHandoff.h"
 #include "app/StripInput.h"
 #include "deck/base/Log.h"
 #include "deck/base/threads/Spawn.h"
@@ -35,6 +35,8 @@
 
 namespace app
 {
+using deck::bootmenu::StandbyHandoff;
+
 namespace
 {
 double nowMs() noexcept { return static_cast<double>(base::os::monotonicNs()) / 1e6; }
