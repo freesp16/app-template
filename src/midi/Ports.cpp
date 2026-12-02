@@ -1,7 +1,7 @@
 #include "midi/Ports.h"
 
-#include "base/os/Poller.h"
-#include "base/threads/Spawn.h"
+#include "deck/base/threads/Spawn.h"
+#include "deck/os/Poller.h"
 #include "midi/Parser.h"
 
 #include <algorithm>

@@ -3,11 +3,11 @@
 // the software rasteriser into the soft surface's back buffer), and one DrawList per frame. UI thread.
 #pragma once
 
+#include "deck/hal/Display.h"
+#include "gui/core/Widget.h"
 #include "gui/render/DrawList.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
-#include "gui/core/Widget.h"
-#include "hal/Display.h"
 
 #include <functional>
 #include <memory>

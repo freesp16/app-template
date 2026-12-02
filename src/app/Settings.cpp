@@ -1,6 +1,6 @@
 #include "app/Settings.h"
 
-#include "base/os/File.h"
+#include "deck/os/File.h"
 
 #include <charconv>
 #include <filesystem>
@@ -132,6 +132,7 @@ const char* usage() noexcept
            "  (the command line wins, then the environment, then the file)\n"
            "\n"
            "  audio=0               no audio\n"
+           "  audio_device=<id>     the device to open (default: the unit's codec group / the desktop's default)\n"
            "  audio_period=<frames> 256 (default)\n"
            "  audio_outputs=<n>     output channels to open (default all, 12; 10 = MAIN … PHONES, no FILTER SEND)\n"
            "  audio_inputs=<n>      input channels to open (default all, 4: LINE IN, FILTER RETURN; 0 = none)\n"

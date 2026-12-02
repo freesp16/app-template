@@ -4,7 +4,7 @@
 // drawClipped() limits every span and blit to a clip rect (damage tracking): a pixel inside the clip gets exactly the
 // value a full draw gives it, so partial redraws are bit-identical. The blend loops are the integer kernels of
 // base/simd/Pixels.h. From freesp16 v2 gui/render/SoftRasterizer.cpp.
-#include "base/simd/Pixels.h"
+#include "deck/base/simd/Pixels.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
 

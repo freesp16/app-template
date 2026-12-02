@@ -85,21 +85,30 @@ Settings (all optional; the command line wins, then the environment, then the da
 
 ## Build
 
-Building needs Docker; everything else is in the toolchain image (CMake, Ninja, Python 3, GCC 13 for armel with a
-glibc 2.13 sysroot). Clone this repository, then:
+The app is built on [deck](https://github.com/freesp16/deck), the hardware, board and OS layer of the SP-16 apps
+(audio, MIDI, display, panel, storage, threads, the cross toolchain). Clone deck next to this repository (`../deck`, or
+point `DECK_DIR` / `-DFETCHCONTENT_SOURCE_DIR_DECK` at another checkout; without one, CMake fetches it).
+
+Building for the unit needs Docker; everything else is in the toolchain image (CMake, Ninja, Python 3, GCC 13 for armel
+with a glibc 2.13 sysroot):
 
 ```bash
 scripts/build-unit.sh
 ```
 
-The first run builds the toolchain image from [`toolchain/Dockerfile`](toolchain/Dockerfile), which takes about 30
-minutes. It is the same image freesp16 v2 uses (`sp16-toolchain:v2-gcc13`), so if you already have it the build
+The first run builds the toolchain image from deck's `toolchains/sp16/Dockerfile`, which takes about 30 minutes. It
+is the same image freesp16 v2 uses (`sp16-toolchain:v2-gcc13`), so if you already have it the build
 starts at once. The script produces `out/app-template` (stripped), ready to copy to the stick. It then checks three
 things: the program needs nothing newer than the unit's glibc 2.13, it does not link EGL or GLES (the driver is loaded
 at run time), and it carries the boot menu's app-info note.
 
 Inside the container the build is plain CMake (`cmake --preset unit-armel && cmake --build --preset unit-armel`).
 `build/unit-armel/` keeps the unstripped program with its debug info.
+
+The same app also builds for the Linux desktop, the SP-16's controls on the computer keyboard
+(`cmake --preset linux && cmake --build --preset linux` → `out/linux/app-template`), and headless, with no window and
+the null audio device (`cmake --preset headless && cmake --build --preset headless`, then
+`out/headless/app-template run_seconds=2 display=offscreen`).
 
 ## Make it your app
 
@@ -121,21 +130,24 @@ Inside the container the build is plain CMake (`cmake --preset unit-armel && cma
 ## Architecture
 
 The source tree follows freesp16 v2: every directory of `src/` is a layer and a static library (`app_module()` in
-[`cmake/Flags.cmake`](cmake/Flags.cmake)), and a layer includes only the layers below it. `src/` is the include root
-(`#include "hal/Input.h"`).
+[`cmake/Flags.cmake`](cmake/Flags.cmake)), and a layer includes only the layers below it. `src/` is the include root.
+Below them is deck ([`cmake/Deck.cmake`](cmake/Deck.cmake)); the app names its namespaces `base::`, `hal::`, `sp16::`
+([`src/core/DeckNames.h`](src/core/DeckNames.h)).
 
 | Layer | |
 |---|---|
-| [`base/`](src/base) | types, results, the log, lock-free queues, threads and their roles, SIMD. `base/os/` is the only code that calls the operating system |
-| [`hal/`](src/hal) | the hardware interfaces: `Platform`, `AudioSystem` / `AudioDevice` / `AudioCallback`, `MidiSystem` / `MidiPort`, `Panel`, `TouchInput`, `Strip`, `TriggerSink`, `Display` / `RenderSurface` / `Gles2Api`, `Storage`, `Power`, `SystemTuning`, and the control vocabulary (`hal/Controls.h`) |
-| [`platform/imx6/`](src/platform/imx6) | the one implementation, the SP-16's i.MX6 board: the codecs (ALSA), the panel and strip links (SPI), the LCD touch, the frame buffer and the Vivante EGL driver, the unit's MIDI, the data folder, the CPU and IRQ tuning. `hal::createPlatform()` creates it |
+| deck `base`, `os` | types, results, the log, lock-free queues, threads and their roles, SIMD; `deck/os/` is the only code that calls the operating system |
+| deck `hal` | the hardware interfaces: `Platform`, `AudioSystem` / `AudioDevice` / `AudioCallback`, `MidiSystem` / `MidiPort`, `Panel`, `TouchInput`, `Strip`, `TriggerSink`, `Display` / `RenderSurface` / `Gles2Api`, `Storage`, `Power`, `SystemTuning`; `hal::createPlatform()` creates the platform this build is for (`sp16`, `linux`, `headless`) |
+| deck `boards/sp16` | the SP-16's control vocabulary (`sp16::Control::Pad1` …) and audio ports |
+| [`core/`](src/core) | the instrument's limits and index types (`core::kPads`, `core::PadIndex` …) |
 | [`midi/`](src/midi) | the MIDI byte-stream parser and the app's port set |
 | [`surface/`](src/surface) | the LEDs: lamp states (on, dim, blink, flash …), the LED colours, staged on the panel once per frame |
 | [`engine/`](src/engine) | the demo synth |
 | [`gui/`](src/gui) | the GUI: `render/` (the `DrawList`, damage tracking, the glyph atlas, the GLES2 renderer and the software rasteriser), `theme/` (generated tokens, glyphs, drawing helpers), `core/` (the widget contract), `screens/` |
 | [`app/`](src/app) | the program: settings, start-up, the frame loop, the demo's behaviour, the boot menu's standby handoff |
 
-Every input arrives as a `hal::ControlEvent` (`Control::Pad3`, `Control::Knob1`, `Control::Strip` …), and every LED
+Every input arrives as a `hal::ControlEvent` (`sp16::Control::Pad3`, `sp16::Control::Knob1`, `sp16::Control::Strip`
+…), and every LED
 is a `surface::LampState` in a `surface::LampFrame`. The screen is a model plus widgets: the app fills a
 `DemoView` once per frame, and the widgets read only that.
 

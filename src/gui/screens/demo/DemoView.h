@@ -8,7 +8,7 @@
 
 namespace gui::demo
 {
-inline constexpr int kPorts = 6; // MAIN, OUT 3-4, 5-6, 7-8, PHONES, FILTER SEND (hal::OutputPort)
+inline constexpr int kPorts = 6; // MAIN, OUT 3-4, 5-6, 7-8, PHONES, FILTER SEND (sp16::OutputPort)
 
 struct PadView
 {

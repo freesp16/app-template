@@ -24,7 +24,7 @@ app_module(gui
         theme/Draw.cpp
         theme/Glyphs.cpp
         ${APP_GUI_SCREENS}
-    DEPS app::hal app::base)
+    DEPS deck::hal deck::board deck::base)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
 # The 0.625 atlas (the 800 × 480 LCD) inside the program (GlyphAtlas::embedded): the boot menu starts it from a RAM
 # disk, where no resources/ folder sits beside it.

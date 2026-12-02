@@ -18,10 +18,11 @@
 // samples).
 #pragma once
 
-#include "base/rt/MpscQueue.h"
-#include "hal/Audio.h"
-#include "hal/Board.h"
-#include "hal/Input.h"
+#include "deck/base/rt/MpscQueue.h"
+#include "deck/boards/sp16/Board.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Audio.h"
+#include "deck/hal/Input.h"
 
 #include <array>
 #include <atomic>
@@ -30,7 +31,7 @@
 
 namespace engine
 {
-inline constexpr int kOutPorts = static_cast<int>(hal::OutputPort::Count); // MAIN … FILTER SEND
+inline constexpr int kOutPorts = static_cast<int>(sp16::OutputPort::Count); // MAIN … FILTER SEND
 
 class Synth final : public hal::AudioCallback, public hal::TriggerSink
 {
@@ -44,8 +45,8 @@ public:
     void prepare(const hal::AudioFormat& format) override;
     void process(const hal::AudioIO& io) noexcept override;
     // hal::TriggerSink (the panel's reader thread)
-    void padHit(base::PadIndex pad, int velocity, std::int64_t timeNs) noexcept override;
-    void padRelease(base::PadIndex pad, std::int64_t timeNs) noexcept override;
+    void padHit(int pad, int velocity, std::int64_t timeNs) noexcept override;
+    void padRelease(int pad, std::int64_t timeNs) noexcept override;
 
     // Any thread (UI, MIDI readers). False when the event queue is full.
     bool noteOn(int note, int velocity) noexcept;
@@ -65,7 +66,7 @@ public:
     std::atomic<float> cutoff {1.0f};    // 0…1 → 40 Hz … 20 kHz (exponential)
     std::atomic<float> toneHz {440.0f};
     std::atomic<bool> toneOn {false};
-    std::atomic<int> tonePort {0};       // hal::OutputPort
+    std::atomic<int> tonePort {0};       // sp16::OutputPort
     std::atomic<int> toneSide {0};       // 0 both, 1 left, 2 right
     std::atomic<bool> seqRunning {false};
     std::atomic<std::uint32_t> seqSteps {0x5555u}; // bit n = step n + 1

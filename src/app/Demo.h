@@ -13,10 +13,10 @@
 //   the screen    the tiles play (velocity 100), the context bar's items act like the keys they stand for
 #pragma once
 
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Input.h"
 #include "gui/screens/demo/DemoScreen.h"
 #include "gui/screens/demo/DemoView.h"
-#include "hal/Controls.h"
-#include "hal/Input.h"
 #include "midi/Ports.h"
 #include "surface/LampRules.h"
 

@@ -21,7 +21,7 @@
 #include <memory>
 #include <string>
 
-namespace hal
+namespace deck::hal
 {
 class RenderSurface;
 }

@@ -2,8 +2,8 @@
 // touching is Value, the lift is Release (hal/Controls.h, Control::Strip). UI thread.
 #pragma once
 
-#include "hal/Controls.h"
-#include "hal/Input.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Input.h"
 
 namespace app
 {
@@ -36,7 +36,7 @@ private:
     {
         out = {};
         out.kind = kind;
-        out.control = hal::Control::Strip;
+        out.control = sp16::Control::Strip;
         out.value = static_cast<std::int16_t>(position);
         out.source = hal::kSourceStrip;
         out.timeNs = timeNs;

@@ -12,7 +12,7 @@ namespace app
 {
 namespace
 {
-using C = hal::Control;
+namespace C = sp16::Control;
 using K = hal::ControlEvent::Kind;
 using surface::LampMode;
 using surface::LampState;
@@ -44,7 +44,7 @@ std::string noteName(int note)
 std::string describe(const hal::ControlEvent& e)
 {
     char text[64];
-    const auto name = hal::nameOf(e.control);
+    const auto name = sp16::nameOf(e.control);
     const auto kind = hal::kindName(e.kind);
     std::snprintf(text, sizeof text, "%.*s %.*s %d", static_cast<int>(name.size()), name.data(),
                   static_cast<int>(kind.size()), kind.data(), e.value);
@@ -184,9 +184,9 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
 {
     view_.event = describe(e); // the status row shows the last control event
     // Pads: the panel's reader thread already sent hits and releases to the synth (hal::TriggerSink).
-    if (hal::isPad(e.control))
+    if (sp16::isPad(e.control))
     {
-        const int pad0 = hal::indexOf(e.control) - 1;
+        const int pad0 = sp16::indexOf(e.control) - 1;
         const bool triggered = e.source == hal::kSourcePanel;
         if (e.kind == K::Press)
             padDown(pad0, std::clamp<int>(e.value, 1, 127), nowMs, ! triggered);
@@ -201,9 +201,9 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
     }
     if (e.control == C::Shift)
         shift_ = e.kind == K::Press;
-    if (e.kind == K::Turn && hal::isKnob(e.control))
+    if (e.kind == K::Turn && sp16::isKnob(e.control))
     {
-        const int d = e.value, n = hal::indexOf(e.control);
+        const int d = e.value, n = sp16::indexOf(e.control);
         const float df = static_cast<float>(d);
         view_.knobs[static_cast<std::size_t>(n - 1)].touchedAt = nowMs;
         switch (n)
@@ -254,8 +254,8 @@ void Demo::control(const hal::ControlEvent& e, double nowMs)
             setScale(scale_);
             break;
         default:
-            if (hal::isStep(e.control))
-                synth_.seqSteps = synth_.seqSteps.load() ^ (1u << (hal::indexOf(e.control) - 1));
+            if (sp16::isStep(e.control))
+                synth_.seqSteps = synth_.seqSteps.load() ^ (1u << (sp16::indexOf(e.control) - 1));
             else if (e.control >= C::Bar1 && e.control <= C::Bar4)
             {
                 bpmPreset_ = static_cast<int>(e.control) - static_cast<int>(C::Bar1);
@@ -373,27 +373,27 @@ void Demo::lamps(surface::LampFrame& f) const
     {
         const auto& p = view_.pads[static_cast<std::size_t>(i)];
         const auto led = surface::ledColour(i);
-        f[hal::pad(i + 1)] = p.held ? LampState {LampMode::Flash, led, p.hitMs} : LampState {LampMode::Dim, led, 0};
+        f[sp16::pad(i + 1)] = p.held ? LampState {LampMode::Flash, led, p.hitMs} : LampState {LampMode::Dim, led, 0};
     }
     const std::uint32_t steps = synth_.seqSteps.load();
     const int step = synth_.step();
     for (int i = 0; i < 16; ++i)
     {
         if (i == step)
-            f[hal::step(i + 1)] = on(lampcolour::white);
+            f[sp16::step(i + 1)] = on(lampcolour::white);
         else
-            f[hal::step(i + 1)] = lit(((steps >> i) & 1u) != 0, surface::ledColour(0));
+            f[sp16::step(i + 1)] = lit(((steps >> i) & 1u) != 0, surface::ledColour(0));
     }
     f[C::Play] = lit(synth_.seqRunning.load(), lampcolour::green);
     f[C::Stop] = {};
     // REC blinks while the test tone sounds. (Never drive AFS ACTIVE from a demo: on the unit that lamp also switches
     // the analog filter's select line.)
     f[C::Rec] = synth_.toneOn.load() ? LampState {LampMode::BlinkSlow, lampcolour::red, 0} : LampState {};
-    const C modes[] = {C::PadModeTrack, C::PadModeMute, C::PadModeSlice, C::PadModeScale};
+    const hal::Control modes[] = {C::PadModeTrack, C::PadModeMute, C::PadModeSlice, C::PadModeScale};
     for (int i = 0; i < 4; ++i)
         f[modes[i]] = lit(i == scale_);
     for (int i = 0; i < 4; ++i)
-        f[static_cast<C>(static_cast<int>(C::Bar1) + i)] = lit(i == bpmPreset_);
+        f[static_cast<hal::Control>(static_cast<int>(C::Bar1) + i)] = lit(i == bpmPreset_);
     f[C::Scene] = lit(octave_ < 0);
     f[C::Pattern] = lit(octave_ > 0);
     // The strip LEDs: every LED up to the touched position.

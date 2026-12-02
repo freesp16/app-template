@@ -8,7 +8,7 @@
 // offers no handoff (an older boot menu, or none), when a write fails or when the receipt cannot be created. UI thread.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <functional>
 #include <string>

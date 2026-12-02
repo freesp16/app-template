@@ -10,12 +10,12 @@
 //             mode
 #pragma once
 
-#include "base/os/Event.h"
-#include "base/os/Thread.h"
-#include "base/rt/MpscQueue.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/rt/MpscQueue.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "deck/hal/Midi.h"
+#include "deck/os/Event.h"
+#include "deck/os/Thread.h"
 #include "engine/Synth.h"
-#include "hal/Midi.h"
 
 #include <atomic>
 #include <cstdint>

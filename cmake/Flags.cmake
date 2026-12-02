@@ -13,12 +13,21 @@ endif()
 # No contraction into fused multiply-add, so a kernel gives the same bits however it is compiled.
 set(APP_FP_FLAGS -ffp-contract=off -fno-math-errno)
 # The unit's Cortex-A9 (toolchain/cross.cmake sets the same for the C library objects).
-set(APP_ARCH_FLAGS -march=armv7-a -mtune=cortex-a9 -mfpu=neon -mfloat-abi=softfp -mthumb)
+set(APP_ARCH_FLAGS "")
+if(DECK_ARCH STREQUAL "x86_64")
+    list(APPEND APP_ARCH_FLAGS -msse2)
+elseif(DECK_ARCH STREQUAL "armv7" AND DECK_PLATFORM STREQUAL "sp16")
+    list(APPEND APP_ARCH_FLAGS -march=armv7-a -mtune=cortex-a9 -mfpu=neon -mfloat-abi=softfp -mthumb)
+elseif(DECK_ARCH STREQUAL "armv7")
+    list(APPEND APP_ARCH_FLAGS -mfpu=neon)
+endif()
 
 function(app_target_defaults target)
     target_compile_options(${target} PRIVATE ${APP_WARNINGS} ${APP_FP_FLAGS} ${APP_ARCH_FLAGS}
                                              -ffunction-sections -fdata-sections)
-    target_compile_definitions(${target} PRIVATE APP_RT_CHECKS=$<BOOL:${APP_RT_CHECKS}> APP_NAME="${APP_NAME}")
+    target_compile_definitions(${target} PRIVATE APP_NAME="${APP_NAME}")
+    # base::, hal::, sp16::, platform:: name deck's namespaces in the app's code (src/core/DeckNames.h).
+    target_compile_options(${target} PRIVATE "SHELL:-include ${PROJECT_SOURCE_DIR}/src/core/DeckNames.h")
 endfunction()
 
 function(app_module name)

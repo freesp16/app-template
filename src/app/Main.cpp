@@ -12,15 +12,15 @@
 #include "app/Settings.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripInput.h"
-#include "base/Log.h"
-#include "base/os/Process.h"
-#include "base/os/Signals.h"
-#include "base/os/Time.h"
-#include "base/threads/Spawn.h"
+#include "deck/base/Log.h"
+#include "deck/base/threads/Spawn.h"
+#include "deck/hal/Platform.h"
+#include "deck/os/Process.h"
+#include "deck/os/Signals.h"
+#include "deck/os/Time.h"
 #include "engine/Synth.h"
 #include "gui/screens/demo/DemoScreen.h"
 #include "gui/theme/Theme.h"
-#include "hal/Platform.h"
 #include "midi/Ports.h"
 #include "surface/LampRules.h"
 
@@ -62,32 +62,32 @@ std::string upper(std::string_view s)
 void logLines(const std::vector<std::string>& lines)
 {
     for (const auto& l : lines)
-        APP_LOG_INFO("midi", "%s", l.c_str());
+        DECK_LOG_INFO("midi", "%s", l.c_str());
 }
 
 // The display surface: GLES2 unless render=soft, the software renderer when GLES2 cannot start.
 std::unique_ptr<hal::RenderSurface> openSurface(hal::Display& display, Gui& gui, bool soft)
 {
-    APP_LOG_INFO("display", "opening the screen (%s)", soft ? "software renderer" : "GLES2");
+    DECK_LOG_INFO("display", "opening the screen (%s)", soft ? "software renderer" : "GLES2");
     if (! soft)
     {
         auto s = display.createSurface(hal::RenderBackend::Gles2);
         std::string error;
         if (s && gui.open(*s.value(), error))
             return std::move(s.value());
-        APP_LOG_WARN("display", "GLES2: %s — using the software renderer",
+        DECK_LOG_WARN("display", "GLES2: %s — using the software renderer",
                      s ? error.c_str() : (s.error().message + " (" + s.error().detail + ")").c_str());
     }
     auto s = display.createSurface(hal::RenderBackend::Soft);
     if (! s)
     {
-        APP_LOG_ERROR("display", "no surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
+        DECK_LOG_ERROR("display", "no surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
         return nullptr;
     }
     std::string error;
     if (! gui.open(*s.value(), error))
     {
-        APP_LOG_ERROR("display", "software renderer: %s", error.c_str());
+        DECK_LOG_ERROR("display", "software renderer: %s", error.c_str());
         return nullptr;
     }
     return std::move(s.value());
@@ -114,10 +114,10 @@ int run(hal::PlatformSettings settings)
     const double start = nowMs();
 
     // 1. The platform, then its data folder's settings file (under the command line and the environment).
-    auto created = hal::createPlatform(settings);
+    auto created = hal::createPlatform({APP_NAME, APP_DISPLAY_NAME}, settings);
     if (! created)
     {
-        APP_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());
+        DECK_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());
         return 1;
     }
     auto& platform = *created.value();
@@ -125,14 +125,14 @@ int run(hal::PlatformSettings settings)
     const std::string settingsFile = paths.data.empty() ? std::string {} : paths.data + "/" APP_NAME ".conf";
     if (! settingsFile.empty())
         if (auto r = mergeConfigFile(settingsFile, settings); ! r)
-            APP_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
+            DECK_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
     if (get(settings, "log_file") == "1" && ! paths.logs.empty())
         log.openFile(paths.logs + "/" APP_NAME ".log");
     log.setLevel(levelFrom(get(settings, "log_level", "info")));
-    APP_LOG_INFO("app", "START %s %s (%s) pid=%lld", APP_DISPLAY_NAME, APP_VERSION, APP_ID,
+    DECK_LOG_INFO("app", "START %s %s (%s) pid=%lld", APP_DISPLAY_NAME, APP_VERSION, APP_ID,
                  static_cast<long long>(base::os::processId()));
-    APP_LOG_INFO("app", "PLATFORM %s", platform.describe().c_str());
-    APP_LOG_INFO("app", "SETTINGS file=%s prefix=%s", settingsFile.c_str(), prefix.c_str());
+    DECK_LOG_INFO("app", "PLATFORM %s", platform.describe().c_str());
+    DECK_LOG_INFO("app", "SETTINGS file=%s prefix=%s", settingsFile.c_str(), prefix.c_str());
 
     // System tuning (CPU governor, IRQ affinity, real-time limits), then every thread is spawned with the fitted map.
     auto& map = platform.threadMap();
@@ -142,7 +142,7 @@ int run(hal::PlatformSettings settings)
     {
         const auto nl = text.find('\n');
         const auto line = text.substr(0, nl);
-        APP_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
+        DECK_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
         text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
     }
 
@@ -161,7 +161,8 @@ int run(hal::PlatformSettings settings)
     if (get(settings, "audio", "1") == "1")
     {
         hal::AudioRequest request;
-        request.id = "default";
+        // The unit's codec group or the desktop's default device; headless has none, so the null device.
+        request.id = get(settings, "audio_device", platform.id() == "headless" ? "null" : "default");
         request.rate = 44100.0;
         request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
         request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
@@ -172,25 +173,25 @@ int run(hal::PlatformSettings settings)
         request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
         auto opened = platform.audio().open(request);
         if (! opened)
-            APP_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
+            DECK_LOG_WARN("audio", "AUDIO unavailable: %s (%s)", opened.error().message.c_str(),
                          opened.error().detail.c_str());
         else if (auto r = opened.value()->start(synth); ! r)
-            APP_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            DECK_LOG_WARN("audio", "AUDIO start failed: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
         else
         {
             audio = std::move(opened.value());
             const auto& f = audio->format();
-            APP_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
+            DECK_LOG_INFO("audio", "AUDIO ok %s: %.0f Hz, %d frames x %d, out %d, in %d", audio->info().name.c_str(),
                          f.rate, f.periodFrames, f.periods, f.outputChannels, f.inputChannels);
-            APP_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
-            // The analog filter board sits in MAIN's path: put it in THRU with the limiter on, as freesp16 does. Left
-            // alone, its select line can be in "filter in the loop" (the line is active low), and MAIN then plays
-            // only what returns through FILTER SEND, which the demo leaves closed: silence.
+            DECK_LOG_INFO("audio", "AUDIO streams: %s", audio->describe().c_str());
+            // The analog filter board sits in MAIN's path: put it in THRU with the limiter on. Left alone, its select
+            // line can be in "filter in the loop" (the line is active low), and MAIN then plays only what returns
+            // through FILTER SEND, which the demo leaves silent.
             if (auto* loop = audio->analogLoop())
             {
                 loop->setLimiter(true);
-                loop->setRouting(false);
-                APP_LOG_INFO("audio", "analog filter board: THRU, limiter on");
+                loop->selectThru();
+                DECK_LOG_INFO("audio", "analog filter board: THRU, limiter on");
             }
         }
     }
@@ -198,12 +199,12 @@ int run(hal::PlatformSettings settings)
     if (auto* panel = platform.panel())
     {
         const auto r = panel->start(&synth); // pad hits go straight to the synth from the panel's reader thread
-        APP_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+        DECK_LOG_INFO("input", "INPUT panel %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
     }
     if (auto* strip = platform.strip())
     {
         const auto r = strip->start();
-        APP_LOG_INFO("input", "INPUT strip %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
+        DECK_LOG_INFO("input", "INPUT strip %s%s", r ? "ok" : "FAILED ", r ? "" : r.error().message.c_str());
     }
 
     std::optional<midi::Ports> midi;
@@ -223,10 +224,10 @@ int run(hal::PlatformSettings settings)
         surface = openSurface(*display, gui, get(settings, "render") == "soft");
     if (! surface)
     {
-        APP_LOG_ERROR("app", "FATAL no display");
+        DECK_LOG_ERROR("app", "FATAL no display");
         return 2;
     }
-    APP_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
+    DECK_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
     demo.setStatus("IMX6 \xC2\xB7 " + upper(gui.rendererName()));
     crashContext = "running";
 
@@ -252,10 +253,10 @@ int run(hal::PlatformSettings settings)
         if (auto* panel = platform.panel())
             for (hal::ControlEvent e; panel->pop(e);)
             {
-                APP_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), hal::nameOf(e.control).data(), e.value);
-                if (e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
+                DECK_LOG_DEBUG("input", "%s %s %d", hal::kindName(e.kind).data(), sp16::nameOf(e.control).data(), e.value);
+                if (e.control == sp16::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
                 {
-                    APP_LOG_INFO("app", "POWER key: standby");
+                    DECK_LOG_INFO("app", "POWER key: standby");
                     standby.request();
                     continue;
                 }
@@ -295,7 +296,7 @@ int run(hal::PlatformSettings settings)
                 break;
             else
             {
-                APP_LOG_WARN("app", "standby refused: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+                DECK_LOG_WARN("app", "standby refused: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
                 demo.notify(upper(r.error().message));
             }
         }
@@ -307,7 +308,7 @@ int run(hal::PlatformSettings settings)
                             screen.build(dl, demo.view(), ctx);
                         }))
         {
-            APP_LOG_ERROR("app", "FATAL the display surface is gone");
+            DECK_LOG_ERROR("app", "FATAL the display surface is gone");
             break;
         }
         if (auto* panel = platform.panel())
@@ -320,14 +321,14 @@ int run(hal::PlatformSettings settings)
         if (++frames == 1 || frames == 60)
         {
             const auto st = audio ? audio->stats() : hal::AudioStats {};
-            APP_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start); audio periods=%llu xruns=%llu errors=%llu", frames,
+            DECK_LOG_INFO("app", "FRAME %ld ok (%.0f ms after start); audio periods=%llu xruns=%llu errors=%llu", frames,
                          nowMs() - start, static_cast<unsigned long long>(st.periods),
                          static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
         }
         if (audio && audio->lost() && ! audioLostLogged)
         {
             const auto st = audio->stats();
-            APP_LOG_ERROR("audio", "AUDIO lost after %llu periods: %s (xruns=%llu errors=%llu); no sound until a restart",
+            DECK_LOG_ERROR("audio", "AUDIO lost after %llu periods: %s (xruns=%llu errors=%llu); no sound until a restart",
                           static_cast<unsigned long long>(st.periods),
                           st.lastError != 0 ? std::strerror(-st.lastError) : "no error code",
                           static_cast<unsigned long long>(st.xruns), static_cast<unsigned long long>(st.errors));
@@ -343,7 +344,7 @@ int run(hal::PlatformSettings settings)
         if (statMs > 0 && now - lastStat >= statMs)
         {
             const auto st = audio ? audio->stats() : hal::AudioStats {};
-            APP_LOG_INFO("app",
+            DECK_LOG_INFO("app",
                          "STAT fps=%.0f dsp=%.1f%% dsp_max=%.1f%% voices=%d midi_in=%d midi_out=%d | audio periods=%llu "
                          "xruns=%llu errors=%llu last_error=%s aux_drops=%llu capture_gaps=%llu%s",
                          static_cast<double>(fps), static_cast<double>(synth.loadAverage() * 100),
@@ -376,7 +377,7 @@ int run(hal::PlatformSettings settings)
     const bool powerOff = standby.ready() && signal == 0;
     if (powerOff)
         platform.power().muteOutputs(true); // silent before anything stops: no click when the power goes
-    APP_LOG_INFO("app", "STOP after %.1f s, %ld frames (%s)", (nowMs() - start) / 1000.0, frames,
+    DECK_LOG_INFO("app", "STOP after %.1f s, %ld frames (%s)", (nowMs() - start) / 1000.0, frames,
                  powerOff ? "standby" : signal != 0 ? "signal" : "quit");
     if (auto* panel = platform.panel())
         surface::apply(surface::LampFrame {}, nowMs(), surface::LampBrightness::Normal, *panel);

@@ -1,6 +1,6 @@
 #include "engine/Synth.h"
 
-#include "base/os/Time.h"
+#include "deck/os/Time.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,16 +105,16 @@ bool Synth::post(const Event& e) noexcept
     return false;
 }
 
-void Synth::padHit(base::PadIndex pad, int velocity, std::int64_t) noexcept
+void Synth::padHit(int pad, int velocity, std::int64_t) noexcept
 {
-    if (pad.valid())
-        (void) padOn(pad.value(), velocity);
+    if (pad >= 0 && pad < sp16::kPadCount)
+        (void) padOn(pad, velocity);
 }
 
-void Synth::padRelease(base::PadIndex pad, std::int64_t) noexcept
+void Synth::padRelease(int pad, std::int64_t) noexcept
 {
-    if (pad.valid())
-        (void) padOff(pad.value());
+    if (pad >= 0 && pad < sp16::kPadCount)
+        (void) padOff(pad);
 }
 
 bool Synth::padOn(int pad0, int velocity) noexcept
@@ -355,7 +355,7 @@ void Synth::process(const hal::AudioIO& io) noexcept
             float* l = io.outputs[static_cast<std::size_t>(2 * p)] + done;
             float* const rOut = io.outputs[static_cast<std::size_t>(2 * p + 1)];
             float* r = rOut != nullptr ? rOut + done : nullptr;
-            const bool synth = p == static_cast<int>(hal::OutputPort::Main) || p == static_cast<int>(hal::OutputPort::Phones);
+            const bool synth = p == static_cast<int>(sp16::OutputPort::Main) || p == static_cast<int>(sp16::OutputPort::Phones);
             const bool toneL = tone && p == toneTo && side != 2, toneR = tone && p == toneTo && side != 1;
             float peakL = 0, peakR = 0;
             for (int i = 0; i < n; ++i)
