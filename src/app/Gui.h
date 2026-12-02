@@ -4,10 +4,10 @@
 #pragma once
 
 #include "deck/hal/Display.h"
+#include "deck/render/DrawList.h"
+#include "deck/render/GlyphAtlas.h"
+#include "deck/render/Renderer.h"
 #include "gui/core/Widget.h"
-#include "gui/render/DrawList.h"
-#include "gui/render/GlyphAtlas.h"
-#include "gui/render/Renderer.h"
 
 #include <functional>
 #include <memory>

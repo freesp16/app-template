@@ -1,8 +1,11 @@
 #include "app/Gui.h"
 
-#include "gui/render/GlesRenderer.h"
+#include "deck/render/GlesRenderer.h"
+#include "gui/EmbeddedAtlas.h"
+#include "gui/theme/Theme.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <vector>
 
@@ -75,6 +78,12 @@ Gui::~Gui() = default;
 
 bool Gui::open(hal::RenderSurface& surface, std::string& error)
 {
+    gui::registerEmbeddedAtlas();
+    // The damage of a text command is as tall as its style (this app's tokens, not deck's defaults).
+    std::array<float, static_cast<std::size_t>(gui::TextStyleId::Count)> sizes {};
+    for (std::size_t i = 0; i < sizes.size(); ++i)
+        sizes[i] = gui::theme::textStyle(static_cast<gui::TextStyleId>(i)).size;
+    deck::render::setTextSizes(sizes);
     if (! atlas_.loaded() &&
         ! atlas_.loadBytes(gui::GlyphAtlas::embedded(kAtlasScale), kAtlasScale, "embedded atlas", error))
         return false;
