@@ -10,10 +10,10 @@
 #include "app/Demo.h"
 #include "app/Gui.h"
 #include "app/Settings.h"
-#include "deck/bootmenu/StandbyHandoff.h"
-#include "app/StripInput.h"
 #include "deck/base/Log.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/boards/sp16/StripInput.h"
+#include "deck/bootmenu/StandbyHandoff.h"
 #include "deck/hal/Platform.h"
 #include "deck/os/Process.h"
 #include "deck/os/Signals.h"
@@ -234,7 +234,7 @@ int run(hal::PlatformSettings settings)
     crashContext = "running";
 
     StandbyHandoff standby(base::os::environment(StandbyHandoff::kVariable).value_or(""));
-    StripInput stripInput;
+    sp16::StripInput stripInput;
     gui::FocusState focus;
     surface::LampFrame lampFrame;
 
