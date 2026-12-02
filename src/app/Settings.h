@@ -8,34 +8,22 @@
 // APP_TEMPLATE_), and the menu exports the key=value lines of <stick>/<id>.conf with it. Without the menu the prefix
 // comes from the program's name.
 // Settings file: <data>/<name>.conf (the unit: /root/data/<id>/app-template.conf), one key=value per line, '#' starts
-// a comment.
+// a comment. The merging is deck's (deck/runtime/Settings.h).
 #pragma once
 
-#include "deck/base/Result.h"
-#include "deck/hal/Platform.h"
-
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+#include "deck/runtime/Settings.h"
 
 namespace app
 {
-// Parses argv (without argv[0]). "--help" sets the key "help".
-base::Result<hal::PlatformSettings> parseCommandLine(std::span<const char* const> args);
-// Merges a key=value file under `settings` (existing keys are kept). A missing file is not an error.
-base::Result<void> mergeConfigFile(const std::string& path, hal::PlatformSettings& settings);
-// Parses one key=value text (a config file's contents) into `out`, keeping keys already present.
-void mergeConfigText(std::string_view text, hal::PlatformSettings& out);
-// The environment prefix of an app id, as the boot menu makes it: upper case, every other character '_', then '_'.
-std::string environmentPrefix(std::string_view appId);
-// Merges the `prefix`ed (name, value) pairs under `out` as lower-case keys (existing keys are kept).
-void mergeEnvironment(std::span<const std::pair<std::string, std::string>> vars, std::string_view prefix,
-                      hal::PlatformSettings& out);
+using deck::runtime::environmentPrefix;
+using deck::runtime::get;
+using deck::runtime::getNumber;
+using deck::runtime::mergeAppEnvironment;
+using deck::runtime::mergeConfigFile;
+using deck::runtime::mergeConfigText;
+using deck::runtime::mergeEnvironment;
+using deck::runtime::parseCommandLine;
 
-// Lookups with a default.
-std::string get(const hal::PlatformSettings& s, const std::string& key, std::string fallback = {});
-double getNumber(const hal::PlatformSettings& s, const std::string& key, double fallback);
-
+// The template's --help text.
 const char* usage() noexcept;
 } // namespace app

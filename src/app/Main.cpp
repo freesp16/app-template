@@ -18,6 +18,7 @@
 #include "deck/os/Process.h"
 #include "deck/os/Signals.h"
 #include "deck/os/Time.h"
+#include "deck/runtime/Main.h"
 #include "engine/Synth.h"
 #include "gui/screens/demo/DemoScreen.h"
 #include "gui/theme/Theme.h"
@@ -103,9 +104,7 @@ int run(hal::PlatformSettings settings)
         return 0;
     }
     // <PREFIX>_<KEY> variables (the boot menu's prefix for the app's id when it started us), under the command line.
-    const auto appId = base::os::environment("BOOTMENU_APP_ID");
-    const auto prefix = environmentPrefix(appId && ! appId->empty() ? *appId : APP_NAME);
-    mergeEnvironment(base::os::environmentWithPrefix(prefix), prefix, settings);
+    const auto prefix = mergeAppEnvironment(APP_NAME, settings);
 
     // Before any thread exists: termination signals become a pollable handle for the frame loop.
     base::os::TerminationRequests termination;
@@ -126,7 +125,7 @@ int run(hal::PlatformSettings settings)
     const auto paths = platform.storage().paths();
     const std::string settingsFile = paths.data.empty() ? std::string {} : paths.data + "/" APP_NAME ".conf";
     if (! settingsFile.empty())
-        if (auto r = mergeConfigFile(settingsFile, settings); ! r)
+        if (auto r = mergeConfigFile(settingsFile, settings, deck::runtime::Missing::Ignore); ! r)
             DECK_LOG_WARN("app", "settings file %s: %s", settingsFile.c_str(), r.error().message.c_str());
     if (get(settings, "log_file") == "1" && ! paths.logs.empty())
         log.openFile(paths.logs + "/" APP_NAME ".log");
@@ -227,6 +226,16 @@ int run(hal::PlatformSettings settings)
     if (! surface)
     {
         DECK_LOG_ERROR("app", "FATAL no display");
+        // The devices started above call into the synth from their own threads: stop them before it goes.
+        if (audio)
+            audio->stop();
+        if (midi)
+            midi->stop();
+        if (auto* strip = platform.strip())
+            strip->stop();
+        if (auto* panel = platform.panel())
+            panel->stop();
+        log.sync();
         return 2;
     }
     DECK_LOG_INFO("display", "DISPLAY %s", gui.describe().c_str());
@@ -402,9 +411,11 @@ int run(hal::PlatformSettings settings)
 } // namespace
 } // namespace app
 
-int main(int argc, char** argv)
+namespace
 {
-    auto settings = app::parseCommandLine(std::span<const char* const>(argv + 1, static_cast<std::size_t>(argc - 1)));
+int start(std::span<const char* const> args)
+{
+    auto settings = app::parseCommandLine(args);
     if (! settings)
     {
         std::fprintf(stderr, APP_NAME ": %s: %s\n%s", settings.error().message.c_str(), settings.error().detail.c_str(),
@@ -413,3 +424,6 @@ int main(int argc, char** argv)
     }
     return app::run(std::move(settings.value()));
 }
+} // namespace
+
+DECK_MAIN(start)
