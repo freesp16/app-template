@@ -1,8 +1,8 @@
 #include "midi/Ports.h"
 
 #include "deck/base/threads/Spawn.h"
+#include "deck/midi/Parser.h"
 #include "deck/os/Poller.h"
-#include "midi/Parser.h"
 
 #include <algorithm>
 #include <array>

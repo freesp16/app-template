@@ -2,7 +2,7 @@
 // devices on the USB-A port).
 //
 //   in        every port with an input gets a reader thread (Role::MidiIn) that waits on its input handle, parses
-//             the bytes (midi/Parser.h) and sends note on / off, pitch bend and all-notes-off straight to the synth;
+//             the bytes (deck/midi/Parser.h) and sends note on / off, pitch bend and all-notes-off straight to the synth;
 //             every channel message also goes to the UI's monitor (a lock-free queue drained by poll())
 //   out       send() writes one message to every open output (UI thread; non-blocking)
 //   hot-plug  refresh() (UI thread: at start and whenever the platform's change count moves, i.e. a sound card came or
